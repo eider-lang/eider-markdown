@@ -1,61 +1,121 @@
 # eider-markdown
 
-A CommonMark subset plus GFM tables for [Eider](https://github.com/eider-lang/eider-lang): a block tree and a safe HTML renderer (raw HTML never gets through). Pure Eider; it needs no capability.
+**Markdown to safe HTML for [Eider](https://github.com/eider-lang/eider-lang) programs: a subset of CommonMark, plus GitHub's tables.**
 
-- ATX and setext headings, paragraphs, emphasis, code spans, links, autolinks, images,
-  lists, block quotes (with `**Note:**`/`**Warning:**`/`**Tip:**` callouts), thematic
-  breaks, fenced code blocks and GFM tables.
-- `markdown.to_html(bytes)` for a whole document; `parse` then `html` with `Options` to
-  rewrite link destinations or highlight code; `links`, `headings`, `code_blocks`, `title`
-  and `summary` list what a document has.
-- Every `<`, `>`, `&`, `"` and `'` of the source is escaped; `javascript:`, `vbscript:` and
-  `data:` destinations render as text.
+[Reference](docs/reference.md) · [Development](docs/development.md) · [Changelog](CHANGELOG.md)
 
-It is the subset eider-lang's documentation site uses (its `docs/site/CONTRACT.md`).
+> [!WARNING]
+> **Alpha.** The API changes with Eider's minor versions. It has had no outside security audit.
+> It is a subset of CommonMark: some documents render differently than on GitHub ([Limits](#limits)).
 
-Used by: eider-lang (eider-doc).
+- **Raw HTML never gets through.** Every `<`, `>`, `&`, `"` and `'` of the source is escaped.
+- **No script links.** `javascript:`, `vbscript:` and `data:` destinations render as text.
+- **The document as data.** List its links, headings and code blocks with their source lines, for a link checker, a table of
+  contents or tests of the code in your docs.
+- **Yours to adjust.** Rewrite link destinations, highlight code, or turn heading anchors off.
+- **Callouts.** A block quote that starts with `**Note:**`, `**Warning:**` or `**Tip:**` becomes one.
+- **No capabilities.** It is pure Eider: it can't open a file or a socket.
 
-## Using it
+## Get started
 
-In your package's `eider.toml`:
+You need [Eider](https://github.com/eider-lang/eider-lang#get-started) 0.11. In a project (`eider new app` makes one):
 
-```toml
-[deps.markdown]
-git = "https://github.com/klxdev/eider-markdown.git"
-version = "0.8.0"
-# pure: granted nothing (no `uses`)
+```sh
+eider add markdown --git https://github.com/klxdev/eider-markdown.git --version 0.11.0
 ```
 
-then `eider fetch` and `import markdown`.
+The package uses nothing, so it needs no grants in `eider.toml`. Then `import markdown`.
 
-## Developing
+## Examples
+
+### A whole document
+
+```rust
+import std.utf8
+import markdown
+
+fn main() uses io {
+    let text = """
+        # Hello
+
+        Some *text* with a [link](https://example.com) and <b>raw HTML</b>.
+
+        [click me](javascript:alert)
+        """
+    print(utf8.lossy(markdown.to_html(text.bytes())))
+}
+```
+
+```text
+<h1 id="hello">Hello</h1>
+<p>Some <em>text</em> with a <a href="https://example.com">link</a> and &lt;b&gt;raw HTML&lt;/b&gt;.</p>
+<p>click me</p>
+```
+
+### Look inside, and rewrite links
+
+```rust
+import std.utf8
+import markdown
+
+fn main() uses io {
+    let doc = markdown.parse("# Guide\n\nSee [setup](setup.md).\n\n## Setup steps\n".bytes())
+    for h in markdown.headings(doc) {
+        print("line {h.line}: {utf8.lossy(h.text)} (#{utf8.lossy(h.anchor)})")
+    }
+    for l in markdown.links(doc) {
+        print("line {l.line}: links to {utf8.lossy(l.href)}")
+    }
+
+    let mut options = markdown.options()
+    options.anchors = false
+    options.hrefs.insert("setup.md".bytes(), "/docs/setup.html".bytes())
+    print(utf8.lossy(markdown.html(doc, options)))
+}
+```
+
+```text
+line 1: Guide (#guide)
+line 5: Setup steps (#setup-steps)
+line 3: links to setup.md
+<h1>Guide</h1>
+<p>See <a href="/docs/setup.html">setup</a>.</p>
+<h2>Setup steps</h2>
+```
+
+## What is in the box
+
+| Function | What it does |
+|---|---|
+| `to_html` | A whole document to HTML |
+| `parse`, `html`, `options` | Parse once, then render with your options |
+| `links`, `headings`, `code_blocks`, `title`, `summary` | What a document has |
+| `inline_html`, `escape`, `anchor` | The parts: one line of text, HTML escaping, heading anchors |
+
+The [reference](docs/reference.md) lists the Markdown it reads. It is used by eider-lang (eider-doc).
+
+## Limits
+
+Not supported:
+
+- raw HTML (always shown as text)
+- reference links and definitions
+- indented code blocks (an indented line is paragraph text)
+- entity and numeric character references (`&amp;` is shown as written)
+- email autolinks, and GFM's strikethrough, task lists and bare-URL autolinks
+
+A code highlighter that you put in `Options.code` returns HTML that is written as it is, so it must escape the code itself
+(`markdown.escape` does that).
+
+## Development
 
 ```sh
 sh scripts/build.sh     # fetch the dependencies, check every module
-sh scripts/test.sh      # build, then run tests/*.ei against their .out files
-EIDER_TOOLCHAIN=../eider-lang sh scripts/test.sh   # the same, against an eider-lang checkout
+sh scripts/test.sh      # build, then run the tests
 ```
 
-The scripts use the toolchain [`eider`](https://github.com/eider-lang/eider-lang/blob/main/docs/site/tooling/eider.md)
-picks: `$EIDER_TOOLCHAIN` (an installed toolchain's directory, or an eider-lang checkout for
-unreleased work), else the installed release for `eider.toml`'s `eider = "0.11"` (what
-`eider toolchain show` prints here). Install `eider` and the latest toolchain with
-eider-lang's `install.sh --toolchain` (from its latest release); without either, the
-scripts stop with exit 2 and say so. The toolchain's `VERSION` must have this package's
-MAJOR.MINOR (the `eider` field of `eider.toml`), else they stop with exit 2 and say which
-release to use. eiderc and eider-pkg run through `eider` (`eider eiderc ...`, `eider eider-pkg
-...`, with that toolchain), or directly when `eider` is not on the PATH. It has no dependencies beyond the toolchain's `core` and `std`. eider-lang pins a release of it in its `vendor.lock` and fetches it into `.vendor/markdown` for its own tools (`scripts/vendor.sh`, which checks the content hash); that copy must stay byte-identical to a tagged release here.
+[docs/development.md](docs/development.md) says how the scripts choose a toolchain and how versions work.
 
-eider-lang's `scripts/verify.sh` builds and tests this repository against its own checkout
-when it is next to it (`scripts/check-tools.sh`).
-
-## Versions
-
-`VERSION` and `eider.toml` hold this package's version (semver). Before 1.0 its MAJOR.MINOR
-follows the Eider toolchain it goes with (`eider = "0.11"`) and its PATCH is its own;
-CHANGELOG.md lists the releases. A release is tagged `v<version>`, which is what
-`version = "..."` in a dependent's `eider.toml` resolves to.
-
-## Licence
+## License
 
 Copyright 2026 klxdev. Licensed under the [Apache License, Version 2.0](LICENSE).
