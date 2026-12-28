@@ -21,7 +21,7 @@
 You need [Eider](https://github.com/eider-lang/eider-lang#get-started) 0.11. In a project (`eider new app` makes one):
 
 ```sh
-eider add markdown --git https://github.com/klxdev/eider-markdown.git --version 0.11.0
+eider add markdown --git https://github.com/eider-lang/eider-markdown.git --version 0.11.1
 ```
 
 The package uses nothing, so it needs no grants in `eider.toml`. Then `import markdown`.
