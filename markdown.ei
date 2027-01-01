@@ -26,15 +26,15 @@
 
 import std.bytes
 
-const B_DOC: u32 = 0
-const B_PARA: u32 = 1
-const B_HEADING: u32 = 2
-const B_CODE: u32 = 3
-const B_QUOTE: u32 = 4
-const B_LIST: u32 = 5
-const B_ITEM: u32 = 6
-const B_HR: u32 = 7
-const B_TABLE: u32 = 8
+private const B_DOC: u32 = 0
+private const B_PARA: u32 = 1
+private const B_HEADING: u32 = 2
+private const B_CODE: u32 = 3
+private const B_QUOTE: u32 = 4
+private const B_LIST: u32 = 5
+private const B_ITEM: u32 = 6
+private const B_HR: u32 = 7
+private const B_TABLE: u32 = 8
 
 /// One block of a parsed document.
 ///
@@ -45,45 +45,45 @@ const B_TABLE: u32 = 8
 /// loose. A table has `a` columns, one alignment byte per column in `info` (0 none, 1 left,
 /// 2 center, 3 right), the cells row by row (header first) in `cells` and each row's line in
 /// `rows`.
-pub type Block = {
+type Block = {
     kind: u32, a: u32, b: u32, c: u32, text: List[u8], info: List[u8], line: u32,
     kids: List[u32], cells: List[List[u8]], rows: List[u32],
 }
 
 /// A parsed document: an arena of blocks with the document block at `root`.
-pub type Doc = { blocks: List[Block], root: u32 }
+type Doc = { blocks: List[Block], root: u32 }
 
 /// How `html` renders: `hrefs` maps a link or image destination, exactly as written, to the
 /// one to output; `code(info, text)` gives the HTML inside `<pre><code>` for a code block;
 /// `anchors` adds an `id` to every heading.
-pub type Options = { hrefs: Map[List[u8], List[u8]], code: fn(List[u8], List[u8]) -> List[u8], anchors: bool }
+type Options = { hrefs: Map[List[u8], List[u8]], code: fn(List[u8], List[u8]) -> List[u8], anchors: bool }
 
 /// A link or image destination as written, with its 1-based source line.
-pub type Link = { href: List[u8], line: u32, image: bool }
+type Link = { href: List[u8], line: u32, image: bool }
 
 /// A heading: its level, its plain text (no markup), its anchor (unique in the document, as
 /// `html` writes it) and its 1-based source line.
-pub type Heading = { level: u32, text: List[u8], anchor: List[u8], line: u32 }
+type Heading = { level: u32, text: List[u8], anchor: List[u8], line: u32 }
 
 /// A fenced code block: the whole info string (trimmed), the content (each line followed by
 /// a newline) and the 1-based line of its opening fence.
-pub type Code = { info: List[u8], text: List[u8], line: u32 }
+type Code = { info: List[u8], text: List[u8], line: u32 }
 
 /// The default options: no destination rewrites, code escaped as is, heading anchors on.
-pub fn options() -> Options { Options(Map.new(), escape_code, true) }
+fn options() -> Options { Options(Map.new(), escape_code, true) }
 
 /// The code block renderer of `options()`: the text HTML-escaped (the info is ignored).
-pub fn escape_code(info: List[u8], text: List[u8]) -> List[u8] { escape(text) }
+fn escape_code(info: List[u8], text: List[u8]) -> List[u8] { escape(text) }
 
 /// `s` with `&`, `<`, `>`, `"` and `'` replaced by character references, safe in text and in
 /// quoted attributes.
-pub fn escape(s: List[u8]) -> List[u8] {
+fn escape(s: List[u8]) -> List[u8] {
     let mut out: List[u8] = List.new()
     esc_into(inout out, s)
     out
 }
 
-fn esc_into(inout out: List[u8], s: List[u8]) {
+private fn esc_into(inout out: List[u8], s: List[u8]) {
     for c in s {
         if c == 38 {
             bytes.append(inout out, "&amp;".bytes())
@@ -103,7 +103,7 @@ fn esc_into(inout out: List[u8], s: List[u8]) {
 
 /// The anchor of a heading text: ASCII letters lowercased, each run of whitespace one `-`,
 /// letters, digits, `_`, `-` and non-ASCII bytes kept, other punctuation dropped.
-pub fn anchor(text: List[u8]) -> List[u8] {
+fn anchor(text: List[u8]) -> List[u8] {
     let t = bytes.trim(text)
     let mut out: List[u8] = List.new()
     let mut sp = false
@@ -125,10 +125,10 @@ pub fn anchor(text: List[u8]) -> List[u8] {
 
 // ---- lines
 
-type Ln = { t: List[u8], no: u32 }
+private type Ln = { t: List[u8], no: u32 }
 
 /// The source split into lines (no `\r`), leading tabs expanded to multiples of 4 columns.
-fn lines_of(src: List[u8]) -> List[Ln] {
+private fn lines_of(src: List[u8]) -> List[Ln] {
     let mut out: List[Ln] = List.new()
     let mut cur: List[u8] = List.new()
     let mut lead = true
@@ -153,13 +153,13 @@ fn lines_of(src: List[u8]) -> List[Ln] {
     out
 }
 
-fn indent_of(t: List[u8]) -> usize {
+private fn indent_of(t: List[u8]) -> usize {
     let mut i: usize = 0
     while i < t.len() && t[i] == 32 { i += 1 }
     i
 }
 
-fn is_blank(t: List[u8]) -> bool {
+private fn is_blank(t: List[u8]) -> bool {
     for c in t {
         if c != 32 && c != 9 { return false }
     }
@@ -167,33 +167,33 @@ fn is_blank(t: List[u8]) -> bool {
 }
 
 /// `t` without up to `n` leading spaces.
-fn strip_n(t: List[u8], n: usize) -> List[u8] {
+private fn strip_n(t: List[u8], n: usize) -> List[u8] {
     let mut i: usize = 0
     while i < n && i < t.len() && t[i] == 32 { i += 1 }
     bytes.slice(t, i, t.len())
 }
 
-fn trim_start(t: List[u8]) -> List[u8] {
+private fn trim_start(t: List[u8]) -> List[u8] {
     let mut i: usize = 0
     while i < t.len() && (t[i] == 32 || t[i] == 9) { i += 1 }
     bytes.slice(t, i, t.len())
 }
 
-fn trim_end_sp(t: List[u8]) -> List[u8] {
+private fn trim_end_sp(t: List[u8]) -> List[u8] {
     let mut z = t.len()
     while z > 0 && (t[z - 1] == 32 || t[z - 1] == 9) { z -= 1 }
     bytes.slice(t, 0, z)
 }
 
 /// The length of the run of byte `c` at the start of `s`.
-fn run_of(s: List[u8], from: usize, c: u8) -> usize {
+private fn run_of(s: List[u8], from: usize, c: u8) -> usize {
     let mut i = from.copy()
     while i < s.len() && s[i] == c { i += 1 }
     i - from
 }
 
 /// A fence opening (or closing) `s`: its length (0 when it is none).
-fn fence_len(s: List[u8]) -> usize {
+private fn fence_len(s: List[u8]) -> usize {
     if s.len() < 3 || (s[0] != 96 && s[0] != 126) { return 0 }
     let n = run_of(s, 0, s[0])
     if n < 3 { return 0 }
@@ -205,14 +205,14 @@ fn fence_len(s: List[u8]) -> usize {
     n
 }
 
-fn heading_level(s: List[u8]) -> u32 {
+private fn heading_level(s: List[u8]) -> u32 {
     let n = run_of(s, 0, 35)
     if n == 0 || n > 6 { return 0 }
     if n < s.len() && s[n] != 32 && s[n] != 9 { return 0 }
     n as u32
 }
 
-fn is_hr(s: List[u8]) -> bool {
+private fn is_hr(s: List[u8]) -> bool {
     if s.len() == 0 { return false }
     let c = s[0]
     if c != 45 && c != 42 && c != 95 { return false }
@@ -228,7 +228,7 @@ fn is_hr(s: List[u8]) -> bool {
 }
 
 /// A setext underline: only `=` or only `-` (then trailing spaces).
-fn setext_level(s: List[u8]) -> u32 {
+private fn setext_level(s: List[u8]) -> u32 {
     let t = trim_end_sp(s)
     if t.len() == 0 || (t[0] != 61 && t[0] != 45) { return 0 }
     if run_of(t, 0, t[0]) != t.len() { return 0 }
@@ -237,9 +237,9 @@ fn setext_level(s: List[u8]) -> u32 {
 
 /// A list item marker: `ok`, ordered or not, the bullet or delimiter byte, the start
 /// number, the column where the content starts and whether the item is empty on that line.
-type Marker = { ok: bool, ordered: bool, ch: u8, start: u32, w: usize, empty: bool }
+private type Marker = { ok: bool, ordered: bool, ch: u8, start: u32, w: usize, empty: bool }
 
-fn marker(t: List[u8]) -> Marker {
+private fn marker(t: List[u8]) -> Marker {
     let no = Marker(false, false, 0, 0, 0, false)
     let ind = indent_of(t)
     if ind >= 4 || ind >= t.len() { return no }
@@ -277,7 +277,7 @@ fn marker(t: List[u8]) -> Marker {
 
 // ---- tables
 
-fn has_pipe(t: List[u8]) -> bool {
+private fn has_pipe(t: List[u8]) -> bool {
     for i in 0..t.len() {
         if t[i] == 124 && (i == 0 || t[i - 1] != 92) { return true }
     }
@@ -286,7 +286,7 @@ fn has_pipe(t: List[u8]) -> bool {
 
 /// The cells of a table row: split at unescaped `|` (outer pipes optional), trimmed; `\|`
 /// becomes `|` (also inside code spans, as in GFM).
-fn split_cells(row: List[u8]) -> List[List[u8]] {
+private fn split_cells(row: List[u8]) -> List[List[u8]] {
     let t = bytes.trim(row)
     let mut a: usize = 0
     let mut z = t.len()
@@ -315,7 +315,7 @@ fn split_cells(row: List[u8]) -> List[List[u8]] {
 }
 
 /// The alignments of a delimiter row (`| :--- | :---: | ---: |`), or None.
-fn aligns_of(row: List[u8]) -> Option[List[u8]] {
+private fn aligns_of(row: List[u8]) -> Option[List[u8]] {
     if !has_pipe(row) { return None }
     let mut out: List[u8] = List.new()
     for c in split_cells(row) {
@@ -345,7 +345,7 @@ fn aligns_of(row: List[u8]) -> Option[List[u8]] {
 
 /// Whether a table starts at line j: a row with a pipe, then a delimiter row with as many
 /// cells.
-fn table_at(ls: List[Ln], j: usize) -> bool {
+private fn table_at(ls: List[Ln], j: usize) -> bool {
     if j + 1 >= ls.len() { return false }
     let t = ls[j].t
     if indent_of(t) >= 4 || !has_pipe(t) { return false }
@@ -357,18 +357,18 @@ fn table_at(ls: List[Ln], j: usize) -> bool {
 
 // ---- blocks
 
-fn new_block(kind: u32, line: u32) -> Block {
+private fn new_block(kind: u32, line: u32) -> Block {
     Block(kind, 0, 0, 0, List.new(), List.new(), line, List.new(), List.new(), List.new())
 }
 
-fn add(inout d: Doc, b: Block) -> u32 {
+private fn add(inout d: Doc, b: Block) -> u32 {
     d.blocks.push(b)
     (d.blocks.len() - 1) as u32
 }
 
 /// Whether line j starts a block other than a paragraph continuation (`in_para`: it would
 /// interrupt a paragraph, so an empty item or an ordered one not starting at 1 doesn't).
-fn starts_block(ls: List[Ln], j: usize, in_para: bool) -> bool {
+private fn starts_block(ls: List[Ln], j: usize, in_para: bool) -> bool {
     let t = ls[j].t
     let ind = indent_of(t)
     if ind >= 4 || ind >= t.len() { return false }
@@ -383,10 +383,10 @@ fn starts_block(ls: List[Ln], j: usize, in_para: bool) -> bool {
     table_at(ls, j)
 }
 
-type Parsed = { ids: List[u32], gap: bool }
+private type Parsed = { ids: List[u32], gap: bool }
 
 /// Parse `ls` into blocks; `gap`: a blank line separates two of them.
-fn blocks(inout d: Doc, ls: List[Ln]) -> Parsed {
+private fn blocks(inout d: Doc, ls: List[Ln]) -> Parsed {
     let mut ids: List[u32] = List.new()
     let mut gap = false
     let mut blank = false
@@ -547,10 +547,10 @@ fn blocks(inout d: Doc, ls: List[Ln]) -> Parsed {
     Parsed(ids, gap)
 }
 
-type Listed = { id: u32, next: usize }
+private type Listed = { id: u32, next: usize }
 
 /// The list starting at line i (marker m): its items while the markers match.
-fn list(inout d: Doc, ls: List[Ln], i: usize, m: Marker) -> Listed {
+private fn list(inout d: Doc, ls: List[Ln], i: usize, m: Marker) -> Listed {
     let n = ls.len()
     let mut b = new_block(B_LIST, ls[i].no)
     if m.ordered { b.a = 1 }
@@ -615,7 +615,7 @@ fn list(inout d: Doc, ls: List[Ln], i: usize, m: Marker) -> Listed {
 }
 
 /// Parse a document; never fails (anything that isn't another block is paragraph text).
-pub fn parse(src: List[u8]) -> Doc {
+fn parse(src: List[u8]) -> Doc {
     let mut d = Doc(List.new(), 0)
     let ls = lines_of(src)
     let p = blocks(inout d, ls)
@@ -626,55 +626,55 @@ pub fn parse(src: List[u8]) -> Doc {
 }
 
 /// Every block id in document order (pre-order from the root).
-fn order(d: Doc) -> List[u32] {
+private fn order(d: Doc) -> List[u32] {
     let mut out: List[u32] = List.new()
     walk(d, d.root, inout out)
     out
 }
 
-fn walk(d: Doc, id: u32, inout out: List[u32]) {
+private fn walk(d: Doc, id: u32, inout out: List[u32]) {
     out.push(id)
     for k in d.blocks[id as usize].kids { walk(d, k, inout out) }
 }
 
 // ---- inlines
 
-const E_TEXT: u32 = 0
-const E_CODE: u32 = 1
-const E_EM_O: u32 = 2
-const E_EM_C: u32 = 3
-const E_ST_O: u32 = 4
-const E_ST_C: u32 = 5
-const E_A_O: u32 = 6
-const E_A_C: u32 = 7
-const E_IMG: u32 = 8
-const E_BR: u32 = 9
+private const E_TEXT: u32 = 0
+private const E_CODE: u32 = 1
+private const E_EM_O: u32 = 2
+private const E_EM_C: u32 = 3
+private const E_ST_O: u32 = 4
+private const E_ST_C: u32 = 5
+private const E_A_O: u32 = 6
+private const E_A_C: u32 = 7
+private const E_IMG: u32 = 8
+private const E_BR: u32 = 9
 
 /// An inline event: text, a code span, an opening or closing tag, an image (alt text in
 /// `text`) or a hard break; `off` is the byte offset in the block's text (links, images).
-type Ev = { k: u32, text: List[u8], href: List[u8], title: List[u8], off: u32 }
+private type Ev = { k: u32, text: List[u8], href: List[u8], title: List[u8], off: u32 }
 
 /// A run of events, or a run of `*`/`_` delimiters (`n` still unmatched) with the closing
 /// tags matched before it (`pre`) and the opening ones after it (`post`).
-type Piece = { evs: List[Ev], delim: bool, ch: u8, n: u32, open: bool, close: bool, pre: List[Ev], post: List[Ev] }
+private type Piece = { evs: List[Ev], delim: bool, ch: u8, n: u32, open: bool, close: bool, pre: List[Ev], post: List[Ev] }
 
-fn ev(k: u32) -> Ev { Ev(k, List.new(), List.new(), List.new(), 0) }
+private fn ev(k: u32) -> Ev { Ev(k, List.new(), List.new(), List.new(), 0) }
 
-fn text_ev(t: List[u8]) -> Ev { Ev(E_TEXT, t, List.new(), List.new(), 0) }
+private fn text_ev(t: List[u8]) -> Ev { Ev(E_TEXT, t, List.new(), List.new(), 0) }
 
-fn piece(evs: List[Ev]) -> Piece { Piece(evs, false, 0, 0, false, false, List.new(), List.new()) }
+private fn piece(evs: List[Ev]) -> Piece { Piece(evs, false, 0, 0, false, false, List.new(), List.new()) }
 
-fn one(e: Ev) -> List[Ev] {
+private fn one(e: Ev) -> List[Ev] {
     let mut l: List[Ev] = List.new()
     l.push(e)
     l
 }
 
-fn is_punct(c: u8) -> bool { (c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126) }
+private fn is_punct(c: u8) -> bool { (c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126) }
 
-fn is_ws(c: u8) -> bool { c == 32 || c == 9 || c == 10 || c == 13 }
+private fn is_ws(c: u8) -> bool { c == 32 || c == 9 || c == 10 || c == 13 }
 
-fn flush(inout ps: List[Piece], inout cur: List[u8]) {
+private fn flush(inout ps: List[Piece], inout cur: List[u8]) {
     if cur.len() == 0 { return }
     ps.push(piece(one(text_ev(cur))))
     cur = List.new()
@@ -682,7 +682,7 @@ fn flush(inout ps: List[Piece], inout cur: List[u8]) {
 
 /// The end (just past the closing run) and content of the code span whose opening run of
 /// `n` backticks starts at i, or None.
-fn code_end(t: List[u8], i: usize, n: usize) -> Option[usize] {
+private fn code_end(t: List[u8], i: usize, n: usize) -> Option[usize] {
     let mut k = i + n
     while k < t.len() {
         if t[k] == 96 {
@@ -696,7 +696,7 @@ fn code_end(t: List[u8], i: usize, n: usize) -> Option[usize] {
     None
 }
 
-fn code_text(t: List[u8], a: usize, z: usize) -> List[u8] {
+private fn code_text(t: List[u8], a: usize, z: usize) -> List[u8] {
     let mut c: List[u8] = List.new()
     for k in a..z {
         if t[k] == 10 { c.push(32) } else { c.push(t[k]) }
@@ -706,9 +706,9 @@ fn code_text(t: List[u8], a: usize, z: usize) -> List[u8] {
 }
 
 /// `[text](dest "title")` at i: the text's range, destination, title and the end.
-type LinkAt = { a: usize, z: usize, href: List[u8], title: List[u8], end: usize }
+private type LinkAt = { a: usize, z: usize, href: List[u8], title: List[u8], end: usize }
 
-fn unescape(s: List[u8]) -> List[u8] {
+private fn unescape(s: List[u8]) -> List[u8] {
     let mut out: List[u8] = List.new()
     let mut i: usize = 0
     while i < s.len() {
@@ -723,7 +723,7 @@ fn unescape(s: List[u8]) -> List[u8] {
     out
 }
 
-fn link_at(t: List[u8], i: usize) -> Option[LinkAt] {
+private fn link_at(t: List[u8], i: usize) -> Option[LinkAt] {
     let n = t.len()
     // the matching `]` (escapes and code spans skipped)
     let mut depth: u32 = 0
@@ -808,7 +808,7 @@ fn link_at(t: List[u8], i: usize) -> Option[LinkAt] {
 }
 
 /// `<scheme:...>` at i: the index of the closing `>`, or None.
-fn autolink_at(t: List[u8], i: usize) -> Option[usize] {
+private fn autolink_at(t: List[u8], i: usize) -> Option[usize] {
     let n = t.len()
     let mut k = i + 1
     while k < n && (bytes.is_alpha(t[k]) || bytes.is_digit(t[k]) || t[k] == 43 || t[k] == 46 || t[k] == 45) { k += 1 }
@@ -822,10 +822,10 @@ fn autolink_at(t: List[u8], i: usize) -> Option[usize] {
     Some(k)
 }
 
-fn sub(t: List[u8], a: usize, z: usize) -> List[u8] { bytes.slice(t, a, z) }
+private fn sub(t: List[u8], a: usize, z: usize) -> List[u8] { bytes.slice(t, a, z) }
 
 /// The inline events of `t`; `base` is added to the offsets of links and images.
-fn inline(t: List[u8], base: u32) -> List[Ev] {
+private fn inline(t: List[u8], base: u32) -> List[Ev] {
     let mut ps: List[Piece] = List.new()
     let mut cur: List[u8] = List.new()
     let n = t.len()
@@ -952,7 +952,7 @@ fn inline(t: List[u8], base: u32) -> List[Ev] {
 
 /// Match delimiter runs: each closer with the nearest opener of the same byte before it;
 /// two delimiters when both runs have two (strong), else one (emphasis).
-fn emphasis(inout ps: List[Piece]) {
+private fn emphasis(inout ps: List[Piece]) {
     let mut k: usize = 0
     while k < ps.len() {
         let pk = ps[k].copy()
@@ -1001,7 +1001,7 @@ fn emphasis(inout ps: List[Piece]) {
 }
 
 /// The plain text of events: text, code and alt text, breaks as spaces.
-fn plain(evs: List[Ev]) -> List[u8] {
+private fn plain(evs: List[Ev]) -> List[u8] {
     let mut out: List[u8] = List.new()
     for e in evs {
         if e.k == E_TEXT || e.k == E_CODE || e.k == E_IMG {
@@ -1015,7 +1015,7 @@ fn plain(evs: List[Ev]) -> List[u8] {
     out
 }
 
-fn lower(s: List[u8]) -> List[u8] {
+private fn lower(s: List[u8]) -> List[u8] {
     let mut out: List[u8] = List.new()
     for c in s {
         if c <= 32 { continue }
@@ -1025,19 +1025,19 @@ fn lower(s: List[u8]) -> List[u8] {
 }
 
 /// Whether a destination uses a scheme that runs code (javascript:, vbscript:, data:).
-fn dangerous(href: List[u8]) -> bool {
+private fn dangerous(href: List[u8]) -> bool {
     let l = lower(href)
     bytes.starts_with(l, "javascript:".bytes()) || bytes.starts_with(l, "vbscript:".bytes()) || bytes.starts_with(l, "data:".bytes())
 }
 
-fn href_of(o: Options, h: List[u8]) -> List[u8] {
+private fn href_of(o: Options, h: List[u8]) -> List[u8] {
     match o.hrefs.get(h) {
         Some(x) => x
         None => h
     }
 }
 
-fn evs_html(inout out: List[u8], evs: List[Ev], o: Options) {
+private fn evs_html(inout out: List[u8], evs: List[Ev], o: Options) {
     // for each open link: whether it was written (a refused one shows its text only)
     let mut open: List[bool] = List.new()
     for e in evs {
@@ -1096,7 +1096,7 @@ fn evs_html(inout out: List[u8], evs: List[Ev], o: Options) {
 }
 
 /// One line or paragraph of inline Markdown as HTML, without a `<p>`.
-pub fn inline_html(src: List[u8], o: Options) -> List[u8] {
+fn inline_html(src: List[u8], o: Options) -> List[u8] {
     let mut out: List[u8] = List.new()
     evs_html(inout out, inline(bytes.trim(src), 0), o)
     out
@@ -1104,7 +1104,7 @@ pub fn inline_html(src: List[u8], o: Options) -> List[u8] {
 
 // ---- queries
 
-fn line_at(t: List[u8], line: u32, off: u32) -> u32 {
+private fn line_at(t: List[u8], line: u32, off: u32) -> u32 {
     let mut l = line.copy()
     let mut k: usize = 0
     while k < off as usize && k < t.len() {
@@ -1114,14 +1114,14 @@ fn line_at(t: List[u8], line: u32, off: u32) -> u32 {
     l
 }
 
-fn links_in(inout out: List[Link], t: List[u8], line: u32) {
+private fn links_in(inout out: List[Link], t: List[u8], line: u32) {
     for e in inline(t, 0) {
         if e.k == E_A_O || e.k == E_IMG { out.push(Link(e.href, line_at(t, line, e.off), e.k == E_IMG)) }
     }
 }
 
 /// Every link and image destination, as written, in document order.
-pub fn links(d: Doc) -> List[Link] {
+fn links(d: Doc) -> List[Link] {
     let mut out: List[Link] = List.new()
     for id in order(d) {
         let b = d.blocks[id as usize]
@@ -1134,9 +1134,9 @@ pub fn links(d: Doc) -> List[Link] {
     out
 }
 
-type HeadingAt = { id: u32, h: Heading }
+private type HeadingAt = { id: u32, h: Heading }
 
-fn heading_list(d: Doc) -> List[HeadingAt] {
+private fn heading_list(d: Doc) -> List[HeadingAt] {
     let mut out: List[HeadingAt] = List.new()
     let mut seen: Map[List[u8], u32] = Map.new()
     for id in order(d) {
@@ -1159,14 +1159,14 @@ fn heading_list(d: Doc) -> List[HeadingAt] {
 }
 
 /// Every heading in document order, with the anchors `html` gives them.
-pub fn headings(d: Doc) -> List[Heading] {
+fn headings(d: Doc) -> List[Heading] {
     let mut out: List[Heading] = List.new()
     for x in heading_list(d) { out.push(x.h) }
     out
 }
 
 /// Every fenced code block in document order (also inside lists and quotes).
-pub fn code_blocks(d: Doc) -> List[Code] {
+fn code_blocks(d: Doc) -> List[Code] {
     let mut out: List[Code] = List.new()
     for id in order(d) {
         let b = d.blocks[id as usize]
@@ -1176,7 +1176,7 @@ pub fn code_blocks(d: Doc) -> List[Code] {
 }
 
 /// The plain text of the first level-1 heading, or empty.
-pub fn title(d: Doc) -> List[u8] {
+fn title(d: Doc) -> List[u8] {
     for h in headings(d) {
         if h.level == 1 { return h.text }
     }
@@ -1185,7 +1185,7 @@ pub fn title(d: Doc) -> List[u8] {
 
 /// The first sentence of the first paragraph as plain text: up to and including the first
 /// `.` followed by a space or the end, else the whole paragraph.
-pub fn summary(src: List[u8]) -> List[u8] {
+fn summary(src: List[u8]) -> List[u8] {
     let d = parse(src)
     for id in order(d) {
         let b = d.blocks[id as usize]
@@ -1202,7 +1202,7 @@ pub fn summary(src: List[u8]) -> List[u8] {
 // ---- HTML
 
 /// The document as HTML, one block element per line group.
-pub fn html(d: Doc, o: Options) -> List[u8] {
+fn html(d: Doc, o: Options) -> List[u8] {
     let mut ids: Map[u32, List[u8]] = Map.new()
     for x in heading_list(d) { ids.insert(x.id, x.h.anchor) }
     let mut out: List[u8] = List.new()
@@ -1211,9 +1211,9 @@ pub fn html(d: Doc, o: Options) -> List[u8] {
 }
 
 /// `html(parse(src), options())`.
-pub fn to_html(src: List[u8]) -> List[u8] { html(parse(src), options()) }
+fn to_html(src: List[u8]) -> List[u8] { html(parse(src), options()) }
 
-fn callout(d: Doc, b: Block) -> List[u8] {
+private fn callout(d: Doc, b: Block) -> List[u8] {
     if b.kids.len() == 0 { return List.new() }
     let f = d.blocks[b.kids[0] as usize]
     if f.kind != B_PARA { return List.new() }
@@ -1223,13 +1223,13 @@ fn callout(d: Doc, b: Block) -> List[u8] {
     List.new()
 }
 
-fn align_attr(inout out: List[u8], a: u8) {
+private fn align_attr(inout out: List[u8], a: u8) {
     if a == 1 { bytes.append(inout out, " style=\"text-align:left\"".bytes()) }
     if a == 2 { bytes.append(inout out, " style=\"text-align:center\"".bytes()) }
     if a == 3 { bytes.append(inout out, " style=\"text-align:right\"".bytes()) }
 }
 
-fn block_html(inout out: List[u8], d: Doc, id: u32, o: Options, tight: bool, ids: Map[u32, List[u8]]) {
+private fn block_html(inout out: List[u8], d: Doc, id: u32, o: Options, tight: bool, ids: Map[u32, List[u8]]) {
     let b = d.blocks[id as usize]
     if b.kind == B_PARA {
         if !tight { bytes.append(inout out, "<p>".bytes()) }
