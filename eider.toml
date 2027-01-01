@@ -1,5 +1,5 @@
 [package]
 name = "markdown"
-version = "0.12.0"
-eider = "0.12"
+version = "0.13.0"
+eider = "0.13"
 description = "A CommonMark subset plus GFM tables: a block tree and a safe HTML renderer (no raw HTML ever gets through)"
